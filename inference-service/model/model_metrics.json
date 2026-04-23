@@ -1,0 +1,19 @@
+{
+  "modelVersion": "ml-rf-v2",
+  "seed": 42,
+  "training_samples": 1280,
+  "validation_samples": 320,
+  "validation_mae": 28730.92,
+  "validation_rmse": 46888.46,
+  "validation_mape": 8.85,
+  "validation_r2": 0.9783,
+  "feature_columns": [
+    "brand",
+    "fuelType",
+    "transmission",
+    "location",
+    "year",
+    "kilometersDriven",
+    "owners"
+  ]
+}

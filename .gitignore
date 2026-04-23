@@ -1,0 +1,69 @@
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Git
+*.orig
+*.rej
+
+# Logs and runtime
+*.log
+logs/
+*.pid
+*.seed
+*.pid.lock
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.secret
+*.secrets
+*.key
+*.pem
+*.crt
+*.p12
+*.jks
+*.keystore
+id_rsa
+id_dsa
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Node / frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Java / Maven
+backend/target/
+*.class
+
+# Local script runtime state
+scripts/.runtime/
+
+# Data and generated ML artifacts
+data/raw/
+data/tmp/
+inference-service/model/*.pkl
+inference-service/model/*.joblib
+inference-service/model/*.npy
+
+# Archives
+*.zip
+*.tar
+*.gz
