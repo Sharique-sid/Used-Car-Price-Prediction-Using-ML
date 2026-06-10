@@ -116,7 +116,7 @@ function App() {
 
       {!isApiConnected && apiStatus !== "checking" && (
         <p className="status-banner warning">
-          Backend API is unavailable. Start backend on port 8080 and click Recheck.
+          Backend API is unavailable. Start backend on port 8082 and click Recheck.
         </p>
       )}
 

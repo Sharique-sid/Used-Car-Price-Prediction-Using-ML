@@ -12,6 +12,8 @@ INSERT INTO brands (canonical_name, active) VALUES ('Skoda', TRUE);
 INSERT INTO brands (canonical_name, active) VALUES ('Volkswagen', TRUE);
 INSERT INTO brands (canonical_name, active) VALUES ('BMW', TRUE);
 INSERT INTO brands (canonical_name, active) VALUES ('Audi', TRUE);
+INSERT INTO brands (canonical_name, active) VALUES ('Mercedes', TRUE);
+INSERT INTO brands (canonical_name, active) VALUES ('Land Rover', TRUE);
 
 INSERT INTO models (brand_id, canonical_name, active)
 SELECT id, 'Swift', TRUE FROM brands WHERE canonical_name = 'Maruti';
@@ -19,6 +21,10 @@ INSERT INTO models (brand_id, canonical_name, active)
 SELECT id, 'Baleno', TRUE FROM brands WHERE canonical_name = 'Maruti';
 INSERT INTO models (brand_id, canonical_name, active)
 SELECT id, 'Wagon R', TRUE FROM brands WHERE canonical_name = 'Maruti';
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'Swift Dzire', TRUE FROM brands WHERE canonical_name = 'Maruti';
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'Ertiga', TRUE FROM brands WHERE canonical_name = 'Maruti';
 
 INSERT INTO models (brand_id, canonical_name, active)
 SELECT id, 'i20', TRUE FROM brands WHERE canonical_name = 'Hyundai';
@@ -84,3 +90,17 @@ INSERT INTO models (brand_id, canonical_name, active)
 SELECT id, 'A4', TRUE FROM brands WHERE canonical_name = 'Audi';
 INSERT INTO models (brand_id, canonical_name, active)
 SELECT id, 'Q3', TRUE FROM brands WHERE canonical_name = 'Audi';
+
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'C Class', TRUE FROM brands WHERE canonical_name = 'Mercedes';
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'E Class', TRUE FROM brands WHERE canonical_name = 'Mercedes';
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'GLC', TRUE FROM brands WHERE canonical_name = 'Mercedes';
+
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'Range Rover', TRUE FROM brands WHERE canonical_name = 'Land Rover';
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'Discovery', TRUE FROM brands WHERE canonical_name = 'Land Rover';
+INSERT INTO models (brand_id, canonical_name, active)
+SELECT id, 'Defender', TRUE FROM brands WHERE canonical_name = 'Land Rover';

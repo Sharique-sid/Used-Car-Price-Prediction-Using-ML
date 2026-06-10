@@ -1,14 +1,35 @@
 {
-  "modelVersion": "ml-rf-v2",
+  "modelVersion": "ml-rf-v4-auto",
+  "dataset_source": "real-csv",
+  "dataset_path": "D:\\UCP\\inference-service\\..\\cars_data_clean.csv",
+  "selected_candidate": "log-price",
+  "target_transform": "log1p",
+  "candidate_metrics": {
+    "raw_price": {
+      "target_transform": "none",
+      "validation_mae": 113773.77,
+      "validation_rmse": 200454.89,
+      "validation_mape": 19.68,
+      "validation_r2": 0.9128
+    },
+    "log_price": {
+      "target_transform": "log1p",
+      "validation_mae": 107969.84,
+      "validation_rmse": 202907.58,
+      "validation_mape": 17.3,
+      "validation_r2": 0.9106
+    }
+  },
   "seed": 42,
-  "training_samples": 1280,
-  "validation_samples": 320,
-  "validation_mae": 28730.92,
-  "validation_rmse": 46888.46,
-  "validation_mape": 8.85,
-  "validation_r2": 0.9783,
+  "training_samples": 29389,
+  "validation_samples": 7348,
+  "validation_mae": 107969.84,
+  "validation_rmse": 202907.58,
+  "validation_mape": 17.3,
+  "validation_r2": 0.9106,
   "feature_columns": [
     "brand",
+    "model",
     "fuelType",
     "transmission",
     "location",

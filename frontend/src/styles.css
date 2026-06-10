@@ -94,12 +94,40 @@ label {
   font-weight: 600;
 }
 
+.field-hint {
+  color: #6c5a3d;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 input,
 select {
   padding: 0.6rem;
   border: 1px solid #d5c8b3;
   border-radius: 8px;
   font: inherit;
+}
+
+.suggestions-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+.suggestion-chip {
+  margin-top: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #d9c39b;
+  background: #fff8ec;
+  color: #5b3f11;
+  font-size: 0.86rem;
+}
+
+.suggestion-chip:hover {
+  background: #ffe7bf;
+  border-color: #caa15b;
 }
 
 button {

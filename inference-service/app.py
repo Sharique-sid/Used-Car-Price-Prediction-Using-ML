@@ -38,9 +38,9 @@ try:
     trained_pipeline = joblib.load(model_path)
     with open(metrics_path, "r", encoding="utf-8") as metrics_file:
         model_metrics = json.load(metrics_file)
-    print("✅ Loaded calibrated RandomForest model")
+    print("[OK] Loaded calibrated RandomForest model")
 except Exception as e:
-    print(f"⚠️ Could not load model: {e}. Using fallback heuristic.")
+    print(f"[Warning] Could not load model: {e}. Using fallback heuristic.")
     trained_pipeline = None
     model_metrics = {"modelVersion": "baseline-rule-v1", "validation_mape": 12.0}
 
@@ -66,6 +66,7 @@ def predict_with_ml(payload: PredictionRequest):
             [
                 {
                     "brand": payload.brand.lower(),
+                    "model": payload.model.lower(),
                     "fuelType": payload.fuelType.lower(),
                     "transmission": payload.transmission.lower(),
                     "location": (payload.location or "unknown").lower(),
@@ -81,6 +82,9 @@ def predict_with_ml(payload: PredictionRequest):
         transformed = preprocess.transform(features)
 
         predictions = np.array([tree.predict(transformed)[0] for tree in model.estimators_])
+        target_transform = str(model_metrics.get("target_transform", "none"))
+        if target_transform == "log1p":
+            predictions = np.expm1(predictions)
 
         predicted_price = float(np.mean(predictions))
         tree_std = float(np.std(predictions))

@@ -24,6 +24,7 @@ np.random.seed(SEED)
 
 N_SAMPLES = 1600
 CURRENT_YEAR = 2026
+DEFAULT_REAL_DATASET_PATH = os.path.join(os.path.dirname(__file__), "..", "cars_data_clean.csv")
 
 BRAND_MULTIPLIER = {
     "maruti": 0.90,
@@ -36,6 +37,19 @@ BRAND_MULTIPLIER = {
     "bmw": 1.52,
     "audi": 1.58,
     "mercedes": 1.62,
+}
+
+BRAND_MODELS = {
+    "maruti": ["swift", "baleno", "wagon r", "alto", "dzire"],
+    "hyundai": ["i20", "creta", "verna", "venue"],
+    "honda": ["city", "amaze", "jazz"],
+    "toyota": ["innova", "fortuner", "glanza", "etios"],
+    "ford": ["ecosport", "figo", "endeavour"],
+    "mahindra": ["xuv700", "scorpio", "thar", "bolero"],
+    "tata": ["nexon", "punch", "harrier", "altroz"],
+    "bmw": ["3 series", "x1", "5 series"],
+    "audi": ["a4", "q3", "q5"],
+    "mercedes": ["c class", "e class", "glc"],
 }
 
 BRANDS = list(BRAND_MULTIPLIER.keys())
@@ -88,6 +102,7 @@ def generate_dataset(sample_count: int) -> pd.DataFrame:
         fuel_type = str(fuel_types[index])
         transmission = str(transmissions[index])
         location = str(locations[index])
+        model = np.random.choice(BRAND_MODELS.get(brand, ["generic"]))
 
         base_price = 890000
         age_penalty = age * 51000
@@ -117,6 +132,7 @@ def generate_dataset(sample_count: int) -> pd.DataFrame:
         rows.append(
             {
                 "brand": brand,
+                "model": model,
                 "fuelType": fuel_type,
                 "transmission": transmission,
                 "location": location,
@@ -131,7 +147,7 @@ def generate_dataset(sample_count: int) -> pd.DataFrame:
 
 
 def build_pipeline() -> Pipeline:
-    categorical_features = ["brand", "fuelType", "transmission", "location"]
+    categorical_features = ["brand", "model", "fuelType", "transmission", "location"]
     numeric_features = ["year", "kilometersDriven", "owners"]
 
     preprocess = ColumnTransformer(
@@ -156,11 +172,214 @@ def build_pipeline() -> Pipeline:
     ])
 
 
-def main() -> None:
-    print(f"Generating {N_SAMPLES} synthetic car listings...")
-    dataset = generate_dataset(N_SAMPLES)
+def _first_existing_column(frame: pd.DataFrame, candidates: list[str]) -> str | None:
+    for column_name in candidates:
+        if column_name in frame.columns:
+            return column_name
+    return None
 
-    feature_columns = ["brand", "fuelType", "transmission", "location", "year", "kilometersDriven", "owners"]
+
+def _parse_owners(value: object) -> float:
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return np.nan
+
+    text = str(value).strip().lower()
+    if not text:
+        return np.nan
+
+    if text.isdigit():
+        return float(int(text))
+
+    tokens = text.replace("-", " ").replace("_", " ").split()
+    for token in tokens:
+        if token.isdigit():
+            return float(int(token))
+
+    if "first" in text:
+        return 1.0
+    if "second" in text:
+        return 2.0
+    if "third" in text:
+        return 3.0
+    if "fourth" in text:
+        return 4.0
+    if "unregistered" in text:
+        return 1.0
+
+    return np.nan
+
+
+def load_real_dataset(csv_path: str) -> pd.DataFrame:
+    frame = pd.read_csv(csv_path, low_memory=False)
+
+    brand_col = _first_existing_column(frame, ["brand", "Brand"])
+    model_col = _first_existing_column(frame, ["model", "Model", "Model_name"])
+    fuel_col = _first_existing_column(frame, ["fuelType", "fuel_type", "Fuel_Type", "Fuel Type"])
+    transmission_col = _first_existing_column(frame, ["transmission", "Transmission"])
+    location_col = _first_existing_column(frame, ["location", "Location", "city", "City"])
+    year_col = _first_existing_column(frame, ["year", "Year"])
+    km_col = _first_existing_column(frame, ["kilometersDriven", "kilometers_driven", "Kilometers_Driven", "Kilometers Driven"])
+    owners_col = _first_existing_column(frame, ["owners", "owner", "Owner", "Owners"])
+    price_col = _first_existing_column(frame, ["price", "Price", "Selling_Price", "listed_price"])
+
+    required = {
+        "brand": brand_col,
+        "model": model_col,
+        "fuel": fuel_col,
+        "transmission": transmission_col,
+        "location": location_col,
+        "year": year_col,
+        "kilometers": km_col,
+        "owners": owners_col,
+        "price": price_col,
+    }
+    missing = [key for key, value in required.items() if value is None]
+    if missing:
+        raise ValueError(f"Missing required columns in real dataset: {', '.join(missing)}")
+
+    dataset = pd.DataFrame(
+        {
+            "brand": frame[brand_col].astype(str).str.strip().str.lower(),
+            "model": frame[model_col].astype(str).str.strip().str.lower(),
+            "fuelType": frame[fuel_col].astype(str).str.strip().str.lower(),
+            "transmission": frame[transmission_col].astype(str).str.strip().str.lower(),
+            "location": frame[location_col].astype(str).str.strip().str.lower(),
+            "year": pd.to_numeric(frame[year_col], errors="coerce"),
+            "kilometersDriven": pd.to_numeric(frame[km_col], errors="coerce"),
+            "owners": frame[owners_col].apply(_parse_owners),
+            "price": pd.to_numeric(frame[price_col], errors="coerce"),
+        }
+    )
+
+    fuel_map = {
+        "petrol": "petrol",
+        "diesel": "diesel",
+        "cng": "cng",
+        "electric": "electric",
+        "ev": "electric",
+        "hybrid": "hybrid",
+        "petrol/cng": "cng",
+    }
+    transmission_map = {
+        "manual": "manual",
+        "automatic": "automatic",
+        "auto": "automatic",
+        "cvt": "automatic",
+    }
+
+    dataset["fuelType"] = dataset["fuelType"].map(fuel_map)
+    dataset["transmission"] = dataset["transmission"].map(transmission_map)
+
+    dataset["brand"] = dataset["brand"].str.replace("maruti suzuki", "maruti", regex=False)
+    dataset["model"] = dataset.apply(
+        lambda row: row["model"].replace(f"{row['brand']} ", "", 1)
+        if isinstance(row["model"], str) and isinstance(row["brand"], str)
+        else row["model"],
+        axis=1,
+    )
+    dataset["location"] = dataset["location"].replace({"nan": "unknown", "": "unknown"}).fillna("unknown")
+
+    dataset = dataset.dropna()
+    dataset = dataset[(dataset["year"] >= 1995) & (dataset["year"] <= CURRENT_YEAR)]
+    dataset = dataset[(dataset["kilometersDriven"] >= 0) & (dataset["owners"] >= 1) & (dataset["owners"] <= 8)]
+    dataset = dataset[dataset["price"] > 0]
+
+    dataset["year"] = dataset["year"].astype(int)
+    dataset["kilometersDriven"] = dataset["kilometersDriven"].astype(int)
+    dataset["owners"] = dataset["owners"].astype(int)
+    dataset["price"] = dataset["price"].astype(float)
+
+    return dataset
+
+
+def filter_price_outliers(dataset: pd.DataFrame) -> pd.DataFrame:
+    """Remove extreme price outliers globally and within each brand."""
+    if dataset.empty:
+        return dataset
+
+    # Global clipping to remove clearly invalid tails.
+    global_low = dataset["price"].quantile(0.005)
+    global_high = dataset["price"].quantile(0.995)
+    filtered = dataset[(dataset["price"] >= global_low) & (dataset["price"] <= global_high)].copy()
+
+    # Brand-level robust IQR filtering.
+    keep_mask = np.ones(len(filtered), dtype=bool)
+    for brand, group in filtered.groupby("brand"):
+        if len(group) < 50:
+            continue
+        q1 = group["price"].quantile(0.25)
+        q3 = group["price"].quantile(0.75)
+        iqr = q3 - q1
+        lower = max(q1 - 2.0 * iqr, 50000)
+        upper = q3 + 2.0 * iqr
+        idx = group.index
+        keep_mask[filtered.index.get_indexer(idx)] = (group["price"] >= lower) & (group["price"] <= upper)
+
+    return filtered[keep_mask].copy()
+
+
+def train_and_evaluate(
+    x_train: pd.DataFrame,
+    y_train: pd.Series,
+    x_validation: pd.DataFrame,
+    y_validation: pd.Series,
+    target_transform: str,
+) -> tuple[Pipeline, dict]:
+    pipeline = build_pipeline()
+
+    if target_transform == "log1p":
+        transformed_target = np.log1p(y_train)
+    else:
+        transformed_target = y_train
+
+    pipeline.fit(x_train, transformed_target)
+
+    preprocess = pipeline.named_steps["preprocess"]
+    model = pipeline.named_steps["model"]
+    transformed_validation = preprocess.transform(x_validation)
+    tree_predictions = np.array([tree.predict(transformed_validation) for tree in model.estimators_])
+
+    if target_transform == "log1p":
+        tree_predictions = np.expm1(tree_predictions)
+
+    validation_predictions = np.mean(tree_predictions, axis=0)
+    validation_predictions = np.clip(validation_predictions, 50000, None)
+
+    mae = mean_absolute_error(y_validation, validation_predictions)
+    rmse = float(np.sqrt(mean_squared_error(y_validation, validation_predictions)))
+    mape = float(np.mean(np.abs((y_validation - validation_predictions) / np.maximum(y_validation, 1))) * 100)
+    r2 = r2_score(y_validation, validation_predictions)
+
+    metrics = {
+        "target_transform": target_transform,
+        "validation_mae": float(mae),
+        "validation_rmse": float(rmse),
+        "validation_mape": float(mape),
+        "validation_r2": float(r2),
+    }
+    return pipeline, metrics
+
+
+def main() -> None:
+    real_dataset_path = os.getenv("REAL_DATASET_PATH", DEFAULT_REAL_DATASET_PATH)
+    dataset_source = "synthetic"
+
+    if os.path.exists(real_dataset_path):
+        print(f"Loading real dataset from: {real_dataset_path}")
+        dataset = load_real_dataset(real_dataset_path)
+        dataset_source = "real-csv"
+        print(f"Loaded {len(dataset)} cleaned rows from real dataset")
+    else:
+        print(f"Generating {N_SAMPLES} synthetic car listings...")
+        dataset = generate_dataset(N_SAMPLES)
+
+    if dataset_source == "real-csv":
+        before_rows = len(dataset)
+        dataset = filter_price_outliers(dataset)
+        after_rows = len(dataset)
+        print(f"Applied outlier filtering: kept {after_rows}/{before_rows} rows")
+
+    feature_columns = ["brand", "model", "fuelType", "transmission", "location", "year", "kilometersDriven", "owners"]
     target_column = "price"
 
     train_frame, validation_frame = train_test_split(dataset, test_size=0.2, random_state=SEED)
@@ -169,29 +388,69 @@ def main() -> None:
     x_validation = validation_frame[feature_columns]
     y_validation = validation_frame[target_column]
 
-    pipeline = build_pipeline()
+    print("Training candidate model: raw-price target...")
+    raw_pipeline, raw_metrics = train_and_evaluate(
+        x_train,
+        y_train,
+        x_validation,
+        y_validation,
+        target_transform="none",
+    )
 
-    print("Training calibrated RandomForest pipeline...")
-    pipeline.fit(x_train, y_train)
+    print("Training candidate model: log-price target...")
+    log_pipeline, log_metrics = train_and_evaluate(
+        x_train,
+        y_train,
+        x_validation,
+        y_validation,
+        target_transform="log1p",
+    )
 
-    validation_predictions = pipeline.predict(x_validation)
-    validation_mae = mean_absolute_error(y_validation, validation_predictions)
-    validation_rmse = float(np.sqrt(mean_squared_error(y_validation, validation_predictions)))
-    validation_mape = float(np.mean(np.abs((y_validation - validation_predictions) / y_validation)) * 100)
-    validation_r2 = r2_score(y_validation, validation_predictions)
+    # Primary ranking: lower MAPE, then lower RMSE.
+    raw_rank = (raw_metrics["validation_mape"], raw_metrics["validation_rmse"])
+    log_rank = (log_metrics["validation_mape"], log_metrics["validation_rmse"])
+
+    if log_rank < raw_rank:
+        selected_pipeline = log_pipeline
+        selected_metrics = log_metrics
+        selected_name = "log-price"
+    else:
+        selected_pipeline = raw_pipeline
+        selected_metrics = raw_metrics
+        selected_name = "raw-price"
 
     os.makedirs("model", exist_ok=True)
-    joblib.dump(pipeline, "model/used_car_price_model.pkl")
+    joblib.dump(selected_pipeline, "model/used_car_price_model.pkl")
 
     metrics = {
-        "modelVersion": "ml-rf-v2",
+        "modelVersion": "ml-rf-v4-auto",
+        "dataset_source": dataset_source,
+        "dataset_path": real_dataset_path if dataset_source == "real-csv" else "generated",
+        "selected_candidate": selected_name,
+        "target_transform": selected_metrics["target_transform"],
+        "candidate_metrics": {
+            "raw_price": {
+                "target_transform": raw_metrics["target_transform"],
+                "validation_mae": round(raw_metrics["validation_mae"], 2),
+                "validation_rmse": round(raw_metrics["validation_rmse"], 2),
+                "validation_mape": round(raw_metrics["validation_mape"], 2),
+                "validation_r2": round(raw_metrics["validation_r2"], 4),
+            },
+            "log_price": {
+                "target_transform": log_metrics["target_transform"],
+                "validation_mae": round(log_metrics["validation_mae"], 2),
+                "validation_rmse": round(log_metrics["validation_rmse"], 2),
+                "validation_mape": round(log_metrics["validation_mape"], 2),
+                "validation_r2": round(log_metrics["validation_r2"], 4),
+            },
+        },
         "seed": SEED,
         "training_samples": len(train_frame),
         "validation_samples": len(validation_frame),
-        "validation_mae": round(float(validation_mae), 2),
-        "validation_rmse": round(float(validation_rmse), 2),
-        "validation_mape": round(validation_mape, 2),
-        "validation_r2": round(float(validation_r2), 4),
+        "validation_mae": round(float(selected_metrics["validation_mae"]), 2),
+        "validation_rmse": round(float(selected_metrics["validation_rmse"]), 2),
+        "validation_mape": round(float(selected_metrics["validation_mape"]), 2),
+        "validation_r2": round(float(selected_metrics["validation_r2"]), 4),
         "feature_columns": feature_columns,
     }
 
@@ -200,14 +459,21 @@ def main() -> None:
 
     print("✅ Model saved to model/used_car_price_model.pkl")
     print("✅ Metrics saved to model/model_metrics.json")
+    print(f"✅ Selected candidate: {selected_name}")
     print("\nValidation Performance:")
-    print(f"  R² Score: {validation_r2:.3f}")
-    print(f"  MAE: ₹{validation_mae:,.0f}")
-    print(f"  RMSE: ₹{validation_rmse:,.0f}")
-    print(f"  MAPE: {validation_mape:.2f}%")
+    print(f"  R² Score: {selected_metrics['validation_r2']:.3f}")
+    print(f"  MAE: ₹{selected_metrics['validation_mae']:,.0f}")
+    print(f"  RMSE: ₹{selected_metrics['validation_rmse']:,.0f}")
+    print(f"  MAPE: {selected_metrics['validation_mape']:.2f}%")
 
     sample = x_validation.head(5)
-    sample_predictions = pipeline.predict(sample)
+    preprocess = selected_pipeline.named_steps["preprocess"]
+    model = selected_pipeline.named_steps["model"]
+    sample_transformed = preprocess.transform(sample)
+    sample_tree_predictions = np.array([tree.predict(sample_transformed) for tree in model.estimators_])
+    if selected_metrics["target_transform"] == "log1p":
+        sample_tree_predictions = np.expm1(sample_tree_predictions)
+    sample_predictions = np.mean(sample_tree_predictions, axis=0)
     print("\nSample predictions:")
     for index, (actual_price, predicted_price) in enumerate(zip(y_validation.head(5), sample_predictions), start=1):
         print(f"  #{index}: actual=₹{actual_price:,.0f}, predicted=₹{predicted_price:,.0f}")
