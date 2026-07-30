@@ -88,11 +88,7 @@ function App() {
       const payload = await createPrediction({ ...form, location: String(form.location ?? "").trim() });
       setResult(payload);
     } catch (e) {
-      if (e instanceof Error && (e.message.includes("500") || e.message.includes("504"))) {
-        setError("Servers are waking up from sleep. This usually takes about 60 seconds on the free tier. Please wait a moment and click predict again!");
-      } else {
-        setError(e instanceof Error ? e.message : "Unexpected error while calling prediction API.");
-      }
+      setError(e instanceof Error ? e.message : "Unexpected error while calling prediction API.");
     } finally {
       setLoading(false);
     }
