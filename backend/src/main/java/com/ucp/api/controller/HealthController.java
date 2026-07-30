@@ -14,7 +14,6 @@ import org.springframework.web.client.RestClient;
 @CrossOrigin(origins = "*")
 public class HealthController {
 
-
     private final RestClient restClient;
 
     public HealthController(RestClient.Builder builder, @Value("${inference.base-url}") String inferenceBaseUrl) {
@@ -23,13 +22,11 @@ public class HealthController {
 
     @GetMapping
     public Map<String, String> health() {
-        // Ping in a background thread so we don't block the health check while the service wakes up
-        new Thread(() -> {
-            try {
-                restClient.get().uri("/health").retrieve().toBodilessEntity();
-            } catch (Exception ignored) {
-            }
-        }).start();
+        try {
+            restClient.get().uri("/health").retrieve().toBodilessEntity();
+        } catch (Exception ignored) {
+            // ignore to not break main health check
+        }
         return Map.of("status", "UP");
     }
 }
